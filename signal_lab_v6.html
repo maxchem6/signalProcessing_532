@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Signal Lab v6 (Final Fix)</title>
+    <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f3f4f6; }
+        .card { background: white; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); padding: 20px; margin-bottom: 20px; }
+        .slider-container { margin-bottom: 15px; }
+        label { display: block; font-weight: 600; margin-bottom: 5px; font-size: 0.9rem; color: #374151; }
+        input[type=range] { width: 100%; accent-color: #2563eb; cursor: pointer; }
+        .tab-btn { padding: 10px 20px; cursor: pointer; border-bottom: 3px solid transparent; font-weight: bold; color: #6b7280; }
+        .tab-btn.active { border-bottom: 3px solid #2563eb; color: #2563eb; }
+        .control-group { background: #f9fafb; padding: 15px; border-radius: 6px; border: 1px solid #e5e7eb; margin-bottom: 15px;}
+    </style>
+</head>
+<body class="p-6">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-6 text-center">
+            <h1 class="text-3xl font-bold text-gray-800">📡 Signal Processing Lab</h1>
+            <p class="text-gray-600">v6: Bulletproof Architecture</p>
+        </header>
+
+        <div class="flex border-b border-gray-300 mb-6 bg-white rounded-t-lg px-4">
+            <div id="tab-smooth" class="tab-btn active" onclick="switchTab('smooth')">1. Smoothing & Peaks</div>
+            <div id="tab-filter" class="tab-btn" onclick="switchTab('filter')">2. Frequency Filtering</div>
+        </div>
+
+        <div id="view-smooth">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="card md:col-span-1">
+                    <h2 class="text-xl font-bold mb-4 text-blue-600">1. Input Signal</h2>
+                    
+                    <div class="slider-container">
+                        <label>Signal Shape</label>
+                        <select id="s-shape" class="w-full p-2 border rounded" onchange="updateSmoothLabel(); updateSmooth()">
+                            <option value="sine">Sine Wave</option>
+                            <option value="peak">Single Peak</option>
+                            <option value="multi">Overlapping Peaks</option>
+                        </select>
+                    </div>
+
+                    <div class="slider-container">
+                        <label>
+                            <span id="lbl-s-text">Frequency</span>: 
+                            <span id="val-s-freq" class="text-blue-600">2</span> 
+                            <span id="lbl-s-unit">Hz</span>
+                        </label>
+                        <input type="range" id="s-freq" min="1" max="10" step="0.5" value="2" oninput="updateSmooth()">
+                    </div>
+                    
+                    <div class="slider-container">
+                        <label>Noise Level: <span id="val-s-noise" class="text-blue-600">0.1</span></label>
+                        <input type="range" id="s-noise" min="0" max="1.0" step="0.05" value="0.1" oninput="updateSmooth()">
+                    </div>
+
+                    <h2 class="text-xl font-bold mb-4 mt-8 text-blue-600">2. Smoothing Method</h2>
+                    
+                    <div class="slider-container">
+                        <label>Filter Type</label>
+                        <select id="s-method" class="w-full p-2 border rounded" onchange="updateSmooth()">
+                            <option value="ma">Moving Average</option>
+                            <option value="sg">Savitzky-Golay (Quadratic)</option>
+                        </select>
+                    </div>
+
+                    <div class="slider-container">
+                        <label>Window Size: <span id="val-s-window" class="text-blue-600">11</span></label>
+                        <input type="range" id="s-window" min="3" max="51" step="2" value="11" oninput="updateSmooth()">
+                    </div>
+                </div>
+
+                <div class="card md:col-span-2">
+                    <div id="plot-smooth" style="width:100%;height:500px;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-filter" style="display:none;">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="card md:col-span-1">
+                    <h2 class="text-xl font-bold mb-4 text-purple-600">1. Create Input</h2>
+                    <div class="control-group">
+                        <div class="slider-container">
+                            <label>Signal Frequency: <span id="val-f-low" class="text-purple-600">5</span> Hz</label>
+                            <input type="range" id="f-low" min="1" max="15" value="5" oninput="updateFilter()">
+                        </div>
+                        <div class="slider-container">
+                            <label>Noise Frequency: <span id="val-f-high" class="text-purple-600">50</span> Hz</label>
+                            <input type="range" id="f-high" min="30" max="100" value="50" oninput="updateFilter()">
+                        </div>
+                    </div>
+
+                    <h2 class="text-xl font-bold mb-4 text-purple-600">2. Configure Filter</h2>
+                    
+                    <div class="slider-container">
+                        <label>Filter Type</label>
+                        <select id="f-type" class="w-full p-2 border rounded" onchange="updateFilter()">
+                            <option value="lowpass">Low-Pass (Keep Low)</option>
+                            <option value="highpass">High-Pass (Keep High)</option>
+                            <option value="bandpass">Band-Pass (Keep Middle)</option>
+                        </select>
+                    </div>
+
+                    <div class="control-group bg-purple-50 border-purple-200">
+                        <div id="ui-cutoff-low" class="slider-container">
+                            <label>
+                                <span id="lbl-cut-1">Cutoff Frequency</span>: 
+                                <span id="val-f-cut" class="text-purple-600">25</span> Hz
+                            </label>
+                            <input type="range" id="f-cut" min="5" max="95" value="25" oninput="updateFilter()">
+                        </div>
+
+                        <div id="ui-cutoff-high" class="slider-container" style="display:none;">
+                            <label>
+                                High Cutoff: <span id="val-f-cut2" class="text-purple-600">70</span> Hz
+                            </label>
+                            <input type="range" id="f-cut2" min="10" max="100" value="70" oninput="updateFilter()">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card md:col-span-2">
+                    <div id="plot-filter-time" style="width:100%;height:350px;"></div>
+                    <div id="plot-filter-freq" style="width:100%;height:300px; margin-top:20px;"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Core Globals ---
+        const fs = 1000; 
+        const duration = 1.0; 
+        const N = fs * duration;
+        const t = new Array(N).fill(0).map((_, i) => i / fs);
+
+        // --- MATH HELPERS ---
+        function generateSine(freq, amp=1.0) {
+            return t.map(time => amp * Math.sin(2 * Math.PI * freq * time));
+        }
+
+        function gaussian(x, mu, sigma, amp=1.0) {
+            return amp * Math.exp(-0.5 * Math.pow((x - mu) / sigma, 2));
+        }
+
+        // --- FILTER ENGINE (Biquad Direct Form I) ---
+        function runBiquadFilter(input, type, cutoff, fs) {
+            const omega = 2 * Math.PI * cutoff / fs;
+            const sn = Math.sin(omega);
+            const cs = Math.cos(omega);
+            const alpha = sn / (2 * 0.707); 
+
+            let b0=0, b1=0, b2=0, a0=1, a1=0, a2=0;
+
+            if (type === 'lowpass') {
+                b0 = (1 - cs) / 2; b1 = 1 - cs; b2 = (1 - cs) / 2;
+                a0 = 1 + alpha; a1 = -2 * cs; a2 = 1 - alpha;
+            } else if (type === 'highpass') {
+                b0 = (1 + cs) / 2; b1 = -(1 + cs); b2 = (1 + cs) / 2;
+                a0 = 1 + alpha; a1 = -2 * cs; a2 = 1 - alpha;
+            }
+
+            const nb0 = b0/a0, nb1 = b1/a0, nb2 = b2/a0;
+            const na1 = a1/a0, na2 = a2/a0;
+
+            const output = new Array(input.length).fill(0);
+            let x1=0, x2=0, y1=0, y2=0;
+
+            for (let i = 0; i < input.length; i++) {
+                const x = input[i];
+                const y = nb0*x + nb1*x1 + nb2*x2 - na1*y1 - na2*y2;
+                output[i] = y;
+                x2 = x1; x1 = x;
+                y2 = y1; y1 = y;
+            }
+            return output;
+        }
+
+        function getMagResponse(f, type, c1, c2) {
+            if (type === 'lowpass') return 1 / Math.sqrt(1 + Math.pow(f/c1, 4));
+            if (type === 'highpass') return 1 / Math.sqrt(1 + Math.pow(c1/f, 4));
+            if (type === 'bandpass') {
+                const hp = 1 / Math.sqrt(1 + Math.pow(c1/f, 4));
+                const lp = 1 / Math.sqrt(1 + Math.pow(f/c2, 4));
+                return hp * lp;
+            }
+            return 0;
+        }
+
+        // --- MAIN UPDATES ---
+
+        function updateSmoothLabel() {
+            // FIXED: Only update text content, don't destroy DOM elements
+            const shape = document.getElementById('s-shape').value;
+            const lblText = document.getElementById('lbl-s-text');
+            const lblUnit = document.getElementById('lbl-s-unit');
+            
+            if (shape === 'sine') {
+                lblText.innerText = "Frequency";
+                lblUnit.innerText = "Hz";
+            } else {
+                lblText.innerText = "Sharpness";
+                lblUnit.innerText = "";
+            }
+        }
+
+        function updateSmooth() {
+            try {
+                const shape = document.getElementById('s-shape').value;
+                const param = parseFloat(document.getElementById('s-freq').value);
+                const noise = parseFloat(document.getElementById('s-noise').value);
+                const method = document.getElementById('s-method').value;
+                const windowSize = parseInt(document.getElementById('s-window').value);
+
+                document.getElementById('val-s-freq').innerText = param;
+                document.getElementById('val-s-noise').innerText = noise;
+                document.getElementById('val-s-window').innerText = windowSize;
+
+                // Signal Gen
+                let clean;
+                if (shape === 'sine') clean = generateSine(param);
+                else if (shape === 'peak') clean = t.map(v => gaussian(v, 0.5, 0.15/param));
+                else clean = t.map(v => gaussian(v, 0.5-(0.15/param)*1.25, 0.15/param, 1.0) + gaussian(v, 0.5+(0.15/param)*1.25, 0.15/param, 0.6));
+
+                const noisy = clean.map(v => v + (Math.random()-0.5)*2*noise);
+
+                // Filter
+                let processed = [];
+                if (method === 'ma') {
+                    for(let i=0; i<noisy.length; i++) {
+                        let sum=0, count=0;
+                        for(let j=-Math.floor(windowSize/2); j<=Math.floor(windowSize/2); j++) {
+                            if(i+j>=0 && i+j<noisy.length) { sum+=noisy[i+j]; count++; }
+                        }
+                        processed.push(sum/count);
+                    }
+                } else {
+                    const m = Math.floor(windowSize/2);
+                    for(let i=0; i<noisy.length; i++) {
+                        let num=0, den=0;
+                        for(let j=-m; j<=m; j++) {
+                            if(i+j>=0 && i+j<noisy.length) {
+                                const w = (1 - Math.pow(j/m, 2)); 
+                                num += noisy[i+j]*w;
+                                den += w;
+                            }
+                        }
+                        processed.push(den===0 ? noisy[i] : num/den);
+                    }
+                }
+
+                Plotly.react('plot-smooth', [
+                    { x: t, y: noisy, name: 'Noisy', line: {color: '#d1d5db'} },
+                    { x: t, y: processed, name: 'Smoothed', line: {color: '#2563eb', width: 2.5} },
+                    { x: t, y: clean, name: 'Ideal', line: {color: '#10b981', dash: 'dot'} }
+                ], { margin: {t:20, b:30, l:30, r:10}, legend: {orientation: 'h', y: 1.1}, hovermode: 'x unified' });
+
+            } catch(e) { console.error(e); }
+        }
+
+        function updateFilter() {
+            try {
+                const fLow = parseFloat(document.getElementById('f-low').value);
+                const fHigh = parseFloat(document.getElementById('f-high').value);
+                const type = document.getElementById('f-type').value;
+                let cut1 = parseFloat(document.getElementById('f-cut').value);
+                let cut2 = parseFloat(document.getElementById('f-cut2').value);
+
+                if(type === 'bandpass' && cut1 >= cut2) cut1 = cut2 - 5;
+
+                // Update Values
+                document.getElementById('val-f-low').innerText = fLow;
+                document.getElementById('val-f-high').innerText = fHigh;
+                document.getElementById('val-f-cut').innerText = cut1;
+                document.getElementById('val-f-cut2').innerText = cut2;
+
+                // Update UI State (FIXED: Don't overwrite parent innerHTML)
+                const isBp = type === 'bandpass';
+                document.getElementById('ui-cutoff-high').style.display = isBp ? 'block' : 'none';
+                
+                const lblCut1 = document.getElementById('lbl-cut-1');
+                lblCut1.innerText = isBp ? "Low Cutoff (>)" : "Cutoff Frequency";
+
+                // Generate & Filter
+                const sigLow = generateSine(fLow, 1.0);
+                const sigHigh = generateSine(fHigh, 0.5);
+                const combined = sigLow.map((v, i) => v + sigHigh[i]);
+
+                let filtered = [];
+                if (type === 'lowpass') filtered = runBiquadFilter(combined, 'lowpass', cut1, fs);
+                else if (type === 'highpass') filtered = runBiquadFilter(combined, 'highpass', cut1, fs);
+                else if (type === 'bandpass') {
+                    const temp = runBiquadFilter(combined, 'highpass', cut1, fs);
+                    filtered = runBiquadFilter(temp, 'lowpass', cut2, fs);
+                }
+
+                // Plots
+                const dispN = 500;
+                Plotly.react('plot-filter-time', [
+                    { x: t.slice(0, dispN), y: combined.slice(0, dispN), name: 'Input', line: {color: '#d1d5db'} },
+                    { x: t.slice(0, dispN), y: filtered.slice(0, dispN), name: 'Filtered', line: {color: '#9333ea', width: 2.5} }
+                ], { title: 'Time Domain', margin: {t:30, b:30, l:30, r:10} });
+
+                const gainLow = getMagResponse(fLow, type, cut1, cut2);
+                const gainHigh = getMagResponse(fHigh, type, cut1, cut2);
+
+                Plotly.react('plot-filter-freq', [
+                    { x: [fLow, fHigh], y: [1.0, 0.5], type: 'bar', name: 'Input', marker: {color: '#e5e7eb', opacity: 0.5} },
+                    { x: [fLow, fHigh], y: [1.0 * gainLow, 0.5 * gainHigh], type: 'bar', name: 'Output', marker: {color: '#9333ea'} }
+                ], { title: 'Frequency Magnitude', xaxis: {title: 'Frequency (Hz)', range: [0, 110]}, margin: {t:30, b:40, l:40, r:10}, barmode: 'overlay' });
+
+            } catch (err) { console.error(err); }
+        }
+
+        function switchTab(tab) {
+            document.getElementById('view-smooth').style.display = tab === 'smooth' ? 'block' : 'none';
+            document.getElementById('view-filter').style.display = tab === 'filter' ? 'block' : 'none';
+            document.getElementById('tab-smooth').className = tab === 'smooth' ? 'tab-btn active' : 'tab-btn';
+            document.getElementById('tab-filter').className = tab === 'filter' ? 'tab-btn active' : 'tab-btn';
+            window.dispatchEvent(new Event('resize'));
+            if(tab === 'filter') updateFilter();
+            if(tab === 'smooth') updateSmooth();
+        }
+
+        // Init
+        updateSmoothLabel();
+        updateSmooth();
+        updateFilter();
+    </script>
+</body>
+</html>
